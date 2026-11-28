@@ -4,10 +4,14 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.content.res.ColorStateList;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.IBinder;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -21,6 +25,8 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+import androidx.core.view.ViewCompat;
 
 import com.carrom.aimhelper.R;
 import com.carrom.aimhelper.model.AimConfig;
@@ -34,6 +40,7 @@ public class FloatingOverlayService extends Service {
     private static final int NOTIFICATION_ID = 1042;
 
     private WindowManager windowManager;
+    private Context themedContext;
     private AimOverlayView aimOverlayView;
     private WindowManager.LayoutParams overlayParams;
 
@@ -60,6 +67,7 @@ public class FloatingOverlayService extends Service {
         super.onCreate();
         startForegroundNotification();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        themedContext = new ContextThemeWrapper(this, R.style.Theme_CarromAimAssistant);
 
         setupAimOverlayCanvas();
         setupFloatingBubble();
@@ -88,7 +96,11 @@ public class FloatingOverlayService extends Service {
                 .setContentText(getString(R.string.notification_text))
                 .setOngoing(true)
                 .build();
-        startForeground(NOTIFICATION_ID, notification);
+
+        int serviceType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                : 0;
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, serviceType);
     }
 
     private void setupAimOverlayCanvas() {
@@ -107,7 +119,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void setupFloatingBubble() {
-        bubbleView = LayoutInflater.from(this).inflate(R.layout.view_floating_bubble, null);
+        bubbleView = LayoutInflater.from(themedContext).inflate(R.layout.view_floating_bubble, null);
         bubbleParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -124,7 +136,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void setupControlPanel() {
-        controlPanelView = LayoutInflater.from(this).inflate(R.layout.view_floating_control_panel, null);
+        controlPanelView = LayoutInflater.from(themedContext).inflate(R.layout.view_floating_control_panel, null);
         panelParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -345,8 +357,13 @@ public class FloatingOverlayService extends Service {
 
         SeekBar seekAngle = controlPanelView.findViewById(R.id.seekAngle);
         SeekBar seekPower = controlPanelView.findViewById(R.id.seekPower);
+        TextView tvAngleValue = controlPanelView.findViewById(R.id.tvAngleValue);
+        TextView tvPowerValue = controlPanelView.findViewById(R.id.tvPowerValue);
+
         seekAngle.setProgress(Math.round(cfg.getAngleDegrees() + 180f));
         seekPower.setProgress(cfg.getPowerPercent());
+        tvAngleValue.setText(Math.round(cfg.getAngleDegrees()) + " deg");
+        tvPowerValue.setText(cfg.getPowerPercent() + "%");
 
         highlightStepButton(controlPanelView.findViewById(R.id.btnStep1), cfg.getMaxChainSteps() == 1);
         highlightStepButton(controlPanelView.findViewById(R.id.btnStep2), cfg.getMaxChainSteps() == 2);
@@ -354,7 +371,8 @@ public class FloatingOverlayService extends Service {
     }
 
     private void highlightStepButton(Button button, boolean selected) {
-        button.setBackgroundColor(selected ? 0xFF22D3EE : 0xFF2D3643);
+        int bgColor = selected ? 0xFF22D3EE : 0xFF2D3643;
+        ViewCompat.setBackgroundTintList(button, ColorStateList.valueOf(bgColor));
         button.setTextColor(selected ? 0xFF0E1116 : 0xFFF3F6FA);
     }
 
