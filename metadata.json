@@ -1,0 +1,6 @@
+{
+  "name": "Carrom Aim Assistant",
+  "description": "Standalone Android Carrom aim trajectory & Auto-Play utility with interactive web preview.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
