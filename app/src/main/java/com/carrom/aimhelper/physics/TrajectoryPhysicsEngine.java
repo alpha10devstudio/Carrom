@@ -107,6 +107,35 @@ public class TrajectoryPhysicsEngine {
             return;
         }
 
+        // 1. Check 4 corner pockets first
+        float minDim = Math.min(boardBounds.width(), boardBounds.height());
+        float pocketRadius = minDim * 0.056f;
+        float inset = pocketRadius * 1.08f;
+        float[][] pockets = new float[][]{
+                {boardBounds.left + inset, boardBounds.top + inset},
+                {boardBounds.right - inset, boardBounds.top + inset},
+                {boardBounds.left + inset, boardBounds.bottom - inset},
+                {boardBounds.right - inset, boardBounds.bottom - inset}
+        };
+
+        float pocketT = Float.MAX_VALUE;
+        int hitPocketIdx = -1;
+        for (int p = 0; p < 4; p++) {
+            float mx = activeBody.x - pockets[p][0];
+            float my = activeBody.y - pockets[p][1];
+            float b = mx * dirX + my * dirY;
+            float c = (mx * mx + my * my) - (pocketRadius * pocketRadius);
+            if (c > 0f && b > 0f) continue;
+            float disc = b * b - c;
+            if (disc < 0f) continue;
+            float t = Math.max(0.01f, -b - (float) Math.sqrt(disc));
+            if (t < pocketT) {
+                pocketT = t;
+                hitPocketIdx = p;
+            }
+        }
+
+        // 2. Check wall boundaries
         float wallT = Float.MAX_VALUE;
         int hitWallAxis = 0;
 
@@ -143,6 +172,7 @@ public class TrajectoryPhysicsEngine {
             }
         }
 
+        // 3. Check obstacle piece collisions
         float pieceT = Float.MAX_VALUE;
         SimBody hitPiece = null;
 
@@ -173,7 +203,7 @@ public class TrajectoryPhysicsEngine {
             }
         }
 
-        float earliestT = Math.min(wallT, pieceT);
+        float earliestT = Math.min(pocketT, Math.min(wallT, pieceT));
         TrajectorySegment.Role role = resolveRole(isStriker, currentStep);
 
         if (earliestT > maxTravelDist) {
@@ -187,7 +217,24 @@ public class TrajectoryPhysicsEngine {
                     role,
                     currentStep,
                     true,
+                    false,
                     false
+            ));
+            return;
+        }
+
+        if (hitPocketIdx != -1 && pocketT <= wallT && pocketT <= pieceT) {
+            result.markPocketHit(hitPocketIdx);
+            result.addSegment(new TrajectorySegment(
+                    activeBody.x,
+                    activeBody.y,
+                    pockets[hitPocketIdx][0],
+                    pockets[hitPocketIdx][1],
+                    role,
+                    currentStep,
+                    false,
+                    false,
+                    true
             ));
             return;
         }
@@ -204,7 +251,8 @@ public class TrajectoryPhysicsEngine {
                 role,
                 currentStep,
                 false,
-                true
+                true,
+                false
         ));
 
         if (hitPiece != null && pieceT <= wallT) {

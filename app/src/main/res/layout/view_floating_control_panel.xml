@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="280dp"
+    android:layout_width="284dp"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_panel_dark"
     android:elevation="12dp"
@@ -127,6 +127,37 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:text="@string/label_striker_pos"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvStrikerPosValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Center"
+                android:textColor="@color/accent_blue"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seekStrikerPos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:progress="50" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:text="@string/label_angle"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
@@ -151,7 +182,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:orientation="horizontal">
 
             <TextView
@@ -196,8 +227,8 @@
 
             <Button
                 android:id="@+id/btnStep1"
-                android:layout_width="40dp"
-                android:layout_height="32dp"
+                android:layout_width="38dp"
+                android:layout_height="30dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:padding="0dp"
@@ -206,8 +237,8 @@
 
             <Button
                 android:id="@+id/btnStep2"
-                android:layout_width="40dp"
-                android:layout_height="32dp"
+                android:layout_width="38dp"
+                android:layout_height="30dp"
                 android:layout_marginStart="4dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
@@ -217,8 +248,8 @@
 
             <Button
                 android:id="@+id/btnStep3"
-                android:layout_width="40dp"
-                android:layout_height="32dp"
+                android:layout_width="38dp"
+                android:layout_height="30dp"
                 android:layout_marginStart="4dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
@@ -237,27 +268,41 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnShootOnce"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:text="@string/btn_shoot_once"
-            android:textSize="12sp"
+            android:textSize="11sp"
             app:cornerRadius="10dp"
             app:icon="@drawable/ic_play"
-            app:iconSize="16dp" />
+            app:iconSize="15dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFitCarromPool"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="@string/btn_preset_board"
+            android:textSize="11sp"
+            app:cornerRadius="10dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCloseService"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
             android:text="@string/btn_stop_service"
             android:textColor="@color/accent_rose"
-            android:textSize="12sp"
+            android:textSize="11sp"
             app:cornerRadius="10dp"
             app:strokeColor="@color/accent_rose" />
     </LinearLayout>

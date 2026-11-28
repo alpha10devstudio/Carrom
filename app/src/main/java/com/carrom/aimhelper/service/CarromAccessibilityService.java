@@ -3,15 +3,16 @@ package com.carrom.aimhelper.service;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
+import android.graphics.Point;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.DisplayMetrics;
 import android.view.accessibility.AccessibilityEvent;
 
 import com.carrom.aimhelper.model.AimConfig;
 import com.carrom.aimhelper.model.BoardPiece;
 import com.carrom.aimhelper.state.AssistantStateHolder;
+import com.carrom.aimhelper.state.ScreenMetricsHelper;
 
 public class CarromAccessibilityService extends AccessibilityService {
 
@@ -87,9 +88,9 @@ public class CarromAccessibilityService extends AccessibilityService {
         if (isDispatchingGesture) {
             return;
         }
-        DisplayMetrics metrics = getResources().getDisplayMetrics();
-        int screenW = metrics.widthPixels;
-        int screenH = metrics.heightPixels;
+        Point screen = ScreenMetricsHelper.getRealScreenSize(this);
+        int screenW = screen.x;
+        int screenH = screen.y;
 
         AimConfig config = stateHolder.getConfigSnapshot();
         RectF boardRect = stateHolder.computeBoardRectPx(screenW, screenH);

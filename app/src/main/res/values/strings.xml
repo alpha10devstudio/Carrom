@@ -21,9 +21,11 @@
     <string name="toggle_calibration">Calibrate Board</string>
     <string name="label_angle">Angle</string>
     <string name="label_power">Power</string>
+    <string name="label_striker_pos">Striker Position</string>
     <string name="label_chain_steps">Chain Steps</string>
     <string name="btn_shoot_once">Shoot Once</string>
     <string name="btn_reset_board">Reset Pieces</string>
+    <string name="btn_preset_board">Carrom Pool Fit</string>
     <string name="btn_stop_service">Close</string>
 
     <string name="test_board_title">Virtual Carrom Test Board</string>

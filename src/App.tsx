@@ -13,6 +13,7 @@ import {
   calculateTrajectory,
   createDefaultPieces,
   SimPiece,
+  STRIKER_BASELINE_Y_NORM,
   TrajectorySegment,
 } from './physics/carromEngine';
 
@@ -28,7 +29,7 @@ const ANDROID_PROJECT_FILES: AndroidProjectFile[] = [
   {
     path: '.github/workflows/android.yml',
     category: 'CI / GitHub Actions',
-    summary: 'Builds debug APK automatically on push with JDK 17, Android SDK 34, and Gradle 8.7.',
+    summary: 'Builds debug APK automatically on push with JDK 17, pre-licensed Android SDK 34, and Gradle 8.7.',
   },
   {
     path: 'settings.gradle',
@@ -73,22 +74,22 @@ const ANDROID_PROJECT_FILES: AndroidProjectFile[] = [
   {
     path: 'app/src/main/java/com/carrom/aimhelper/service/FloatingOverlayService.java',
     category: 'Service',
-    summary: 'Manages draggable floating bubble, minimizable dark Material 3 panel, and non-touchable aim canvas.',
+    summary: 'Board-scoped non-touchable overlay (alpha 0.72 for Android 12+ touch pass-through), floating bubble, and Material 3 controls.',
   },
   {
     path: 'app/src/main/java/com/carrom/aimhelper/service/CarromAccessibilityService.java',
     category: 'Service',
-    summary: 'Dispatches calibrated drag gestures with safe cooldown and immediate stop on Auto Play OFF.',
+    summary: 'Dispatches calibrated drag gestures using real screen metrics with instant stop on Auto Play OFF.',
   },
   {
     path: 'app/src/main/java/com/carrom/aimhelper/physics/TrajectoryPhysicsEngine.java',
     category: 'Physics Engine',
-    summary: 'Analytical 2D friction stopping distance, cushion bounce, and multi-step piece deflection solver.',
+    summary: 'Analytical 2D friction stopping distance, cushion bounce, corner pocket detection, and multi-step deflection solver.',
   },
   {
     path: 'app/src/main/java/com/carrom/aimhelper/ui/AimOverlayView.java',
     category: 'Overlay View',
-    summary: 'Draws multi-color trajectory segments, impact rings, stopping points, and board calibration handles.',
+    summary: 'Draws multi-color trajectory lines, pocket highlights, impact rings, stopping points, and board calibration handles.',
   },
   {
     path: 'app/src/main/java/com/carrom/aimhelper/ui/VirtualCarromBoardView.java',
@@ -98,7 +99,12 @@ const ANDROID_PROJECT_FILES: AndroidProjectFile[] = [
   {
     path: 'app/src/main/java/com/carrom/aimhelper/state/AssistantStateHolder.java',
     category: 'State',
-    summary: 'Thread-safe shared configuration and piece coordinates between overlay, board, and accessibility service.',
+    summary: 'Carrom Disc Pool 1:1 square board geometry, 19-piece cluster, and shared configuration state.',
+  },
+  {
+    path: 'app/src/main/java/com/carrom/aimhelper/state/ScreenMetricsHelper.java',
+    category: 'Utility',
+    summary: 'Computes exact physical screen dimensions across Android 8 through Android 15.',
   },
   {
     path: 'app/src/main/res/drawable/*.xml',
@@ -146,6 +152,21 @@ export default function App() {
   useEffect(() => {
     piecesRef.current = pieces;
   }, [pieces]);
+
+  const strikerNormX = useMemo(() => {
+    const s = pieces.find((p) => p.type === 'STRIKER');
+    return s ? s.normX : 0.5;
+  }, [pieces]);
+
+  const handleStrikerXChange = (nextNormX: number) => {
+    if (isShootingRef.current) return;
+    const clamped = Math.max(0.18, Math.min(0.82, nextNormX));
+    setPieces((prev) =>
+      prev.map((p) =>
+        p.type === 'STRIKER' ? { ...p, normX: clamped, normY: STRIKER_BASELINE_Y_NORM } : p
+      )
+    );
+  };
 
   const simConfig: AimSimulationConfig = useMemo(
     () => ({
@@ -198,7 +219,6 @@ export default function App() {
         const friction = 1850;
         let moving = false;
 
-        // Convert to pixel space inside BOARD_SIZE for consistent collision math
         const pxList = currentPieces.map((p) => ({
           piece: p,
           x: BOARD_FRAME + p.normX * BOARD_SIZE,
@@ -206,8 +226,8 @@ export default function App() {
           r: p.radiusNorm * BOARD_SIZE,
         }));
 
-        const pocketR = BOARD_SIZE * 0.055;
-        const inset = pocketR * 1.05;
+        const pocketR = BOARD_SIZE * 0.056;
+        const inset = pocketR * 1.08;
         const pockets = [
           [BOARD_FRAME + inset, BOARD_FRAME + inset],
           [BOARD_FRAME + BOARD_SIZE - inset, BOARD_FRAME + inset],
@@ -265,7 +285,6 @@ export default function App() {
           }
         }
 
-        // Elastic pairwise collisions
         for (let i = 0; i < pxList.length; i++) {
           const a = pxList[i];
           if (a.piece.pocketed) continue;
@@ -317,10 +336,9 @@ export default function App() {
         if (moving) {
           animFrameRef.current = requestAnimationFrame(stepFrame);
         } else {
-          // Reset striker cleanly to baseline after shot finishes
           const updated = currentPieces.map((p) =>
             p.type === 'STRIKER'
-              ? { ...p, normX: 0.5, normY: 0.82, vx: 0, vy: 0, pocketed: false }
+              ? { ...p, normX: 0.5, normY: STRIKER_BASELINE_Y_NORM, vx: 0, vy: 0, pocketed: false }
               : { ...p }
           );
           setPieces(updated);
@@ -334,7 +352,6 @@ export default function App() {
     [angleDegrees, powerPercent]
   );
 
-  // Auto Play timer loop with instant stop when toggled OFF
   useEffect(() => {
     if (!autoPlayEnabled || calibrationMode) {
       if (autoPlayTimerRef.current !== null) {
@@ -384,7 +401,6 @@ export default function App() {
     setPieces(createDefaultPieces());
   };
 
-  // Draw Carrom Board + Multi-Line Trajectory Canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -393,35 +409,31 @@ export default function App() {
 
     ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 
-    // Outer hardwood frame
     ctx.fillStyle = '#3A2618';
     ctx.beginPath();
     ctx.roundRect(0, 0, CANVAS_SIZE, CANVAS_SIZE, 28);
     ctx.fill();
 
-    // Inner bevel
     ctx.strokeStyle = '#5B3D27';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(10, 10, CANVAS_SIZE - 20, CANVAS_SIZE - 20, 22);
     ctx.stroke();
 
-    // Playing surface
     ctx.fillStyle = '#E7D3B0';
     ctx.beginPath();
     ctx.roundRect(BOARD_FRAME, BOARD_FRAME, BOARD_SIZE, BOARD_SIZE, 12);
     ctx.fill();
 
-    // Board lines
     const cx = BOARD_FRAME + BOARD_SIZE / 2;
     const cy = BOARD_FRAME + BOARD_SIZE / 2;
     ctx.strokeStyle = 'rgba(127, 29, 29, 0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(cx, cy, BOARD_SIZE * 0.14, 0, Math.PI * 2);
+    ctx.arc(cx, cy, BOARD_SIZE * 0.145, 0, Math.PI * 2);
     ctx.stroke();
 
-    const baseY = BOARD_FRAME + BOARD_SIZE * 0.82;
+    const baseY = BOARD_FRAME + BOARD_SIZE * STRIKER_BASELINE_Y_NORM;
     ctx.beginPath();
     ctx.moveTo(BOARD_FRAME + BOARD_SIZE * 0.18, baseY - 10);
     ctx.lineTo(BOARD_FRAME + BOARD_SIZE * 0.82, baseY - 10);
@@ -429,9 +441,8 @@ export default function App() {
     ctx.lineTo(BOARD_FRAME + BOARD_SIZE * 0.82, baseY + 10);
     ctx.stroke();
 
-    // 4 Corner pockets
-    const pocketR = BOARD_SIZE * 0.052;
-    const inset = pocketR * 1.1;
+    const pocketR = BOARD_SIZE * 0.056;
+    const inset = pocketR * 1.08;
     const pockets = [
       [BOARD_FRAME + inset, BOARD_FRAME + inset],
       [BOARD_FRAME + BOARD_SIZE - inset, BOARD_FRAME + inset],
@@ -445,7 +456,6 @@ export default function App() {
       ctx.fill();
     }
 
-    // Calibration bounds frame
     if (calibrationMode) {
       ctx.save();
       ctx.strokeStyle = 'rgba(59, 130, 246, 0.85)';
@@ -455,7 +465,6 @@ export default function App() {
       ctx.restore();
     }
 
-    // Draw pieces
     for (const p of pieces) {
       if (p.pocketed) continue;
       const px = BOARD_FRAME + p.normX * BOARD_SIZE;
@@ -479,7 +488,6 @@ export default function App() {
       ctx.stroke();
     }
 
-    // Draw Aim Overlay Trajectory
     if (aimLineEnabled && !isShooting) {
       const striker = pieces.find((p) => p.type === 'STRIKER');
       if (striker) {
@@ -506,13 +514,23 @@ export default function App() {
         ctx.fill();
       }
 
-      const segments = calculateTrajectory(simConfig, boardBounds, pieces);
+      const { segments, pocketHits } = calculateTrajectory(simConfig, boardBounds, pieces);
+      for (let i = 0; i < 4; i++) {
+        if (pocketHits[i]) {
+          ctx.save();
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(pockets[i][0], pockets[i][1], pocketR + 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
       for (const seg of segments) {
         drawSegment(ctx, seg);
       }
     }
 
-    // Manual drag pull line
     if (manualPullRef.current.active) {
       const striker = pieces.find((p) => p.type === 'STRIKER');
       if (striker) {
@@ -622,7 +640,6 @@ export default function App() {
     }
   };
 
-  // Draggable floating bubble / control window
   const startFloatingDrag = (e: React.PointerEvent<HTMLElement>, isBubbleTapCandidate: boolean) => {
     const startX = e.clientX;
     const startY = e.clientY;
@@ -637,7 +654,7 @@ export default function App() {
 
       const arena = arenaRef.current;
       const maxW = arena ? arena.clientWidth - (isPanelExpanded ? 292 : 64) : 600;
-      const maxH = arena ? arena.clientHeight - (isPanelExpanded ? 360 : 64) : 500;
+      const maxH = arena ? arena.clientHeight - (isPanelExpanded ? 410 : 64) : 500;
       setPanelPos({
         x: Math.max(8, Math.min(Math.max(8, maxW), originX + dx)),
         y: Math.max(8, Math.min(Math.max(8, maxH), originY + dy)),
@@ -658,7 +675,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0E1116] text-[#F3F6FA] flex flex-col">
-      {/* Three-Zone Top Bar */}
       <header className="border-b border-[#232A35] bg-[#12161D]">
         <div className="max-w-[1280px] mx-auto px-6 py-3.5 flex items-center justify-between gap-8">
           <span className="text-base font-bold tracking-tight text-[#F3F6FA] whitespace-nowrap shrink-0">
@@ -703,10 +719,9 @@ export default function App() {
 
       {activeView === 'simulator' ? (
         <main className="flex-1 max-w-[1280px] w-full mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start">
-          {/* Interactive Board + Floating Overlay Arena */}
           <section
             ref={arenaRef}
-            className="relative rounded-2xl bg-[#141922] border border-[#242C38] p-4 sm:p-6 flex flex-col items-center justify-center min-h-[620px] overflow-hidden select-none"
+            className="relative rounded-2xl bg-[#141922] border border-[#242C38] p-4 sm:p-6 flex flex-col items-center justify-center min-h-[650px] overflow-hidden select-none"
           >
             <canvas
               ref={canvasRef}
@@ -715,23 +730,36 @@ export default function App() {
               onPointerDown={handleCanvasPointerDown}
               onPointerMove={handleCanvasPointerMove}
               onPointerUp={handleCanvasPointerUp}
-              className="w-full max-w-[540px] aspect-square touch-none cursor-crosshair rounded-2xl"
+              className="w-full max-w-[520px] aspect-square touch-none cursor-crosshair rounded-2xl"
             />
 
-            {/* Unboxed Legend Metadata */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#9AA5B4] font-mono-tabular">
-              <span className="text-[#22D3EE]">Cyan: Striker Path</span>
+            {/* Bottom Carrom Pool Striker Slider Bar */}
+            <div className="mt-4 w-full max-w-[340px] rounded-full bg-[#3A2618] border border-[#5B3D27] px-4 py-2 flex items-center gap-3">
+              <span className="text-[11px] font-medium text-[#E7D3B0] whitespace-nowrap">
+                Striker
+              </span>
+              <input
+                type="range"
+                min={18}
+                max={82}
+                value={Math.round(strikerNormX * 100)}
+                onChange={(e) => handleStrikerXChange(Number(e.target.value) / 100)}
+                className="w-full accent-[#22D3EE]"
+              />
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#9AA5B4] font-mono-tabular">
+              <span className="text-[#22D3EE]">Cyan: Striker</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#F59E0B]">Amber Dashed: Deflection & Bounce</span>
+              <span className="text-[#F59E0B]">Amber: Deflection</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#10B981]">Emerald: Hit Piece Path</span>
+              <span className="text-[#10B981]">Emerald: Piece & Pocket</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#EC4899]">Pink: Chain Step 2+</span>
+              <span className="text-[#EC4899]">Pink: Chain 2+</span>
               <span aria-hidden="true">·</span>
               <span>Pocketed: {pocketedCount}</span>
             </div>
 
-            {/* Draggable Floating Bubble / Minimizable Dark Material 3 Window */}
             {!isPanelExpanded ? (
               <button
                 type="button"
@@ -793,6 +821,23 @@ export default function App() {
                 </div>
 
                 <div className="rounded-xl bg-[#1F2630] border border-[#2D3643] p-2.5 space-y-2">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-[#9AA5B4]">Striker Position</span>
+                      <span className="font-mono-tabular text-[#3B82F6]">
+                        {Math.round(strikerNormX * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={18}
+                      max={82}
+                      value={Math.round(strikerNormX * 100)}
+                      onChange={(e) => handleStrikerXChange(Number(e.target.value) / 100)}
+                      className="w-full accent-[#3B82F6]"
+                    />
+                  </div>
+
                   <div>
                     <div className="flex justify-between text-xs mb-1">
                       <span className="text-[#9AA5B4]">Angle</span>
@@ -857,12 +902,11 @@ export default function App() {
             )}
           </section>
 
-          {/* Side Guide Panel */}
           <aside className="rounded-2xl bg-[#141922] border border-[#242C38] p-5 space-y-5">
             <div>
-              <h1 className="text-lg font-bold text-[#F3F6FA]">Standalone Overlay Preview</h1>
+              <h1 className="text-lg font-bold text-[#F3F6FA]">Carrom Disc Pool Geometry</h1>
               <p className="mt-1.5 text-sm text-[#9AA5B4] leading-relaxed">
-                This live canvas mirrors the native Java physics engine and floating Material 3 controls created in the Android project.
+                Board proportions, 1:1 square cushions, corner pockets, and baseline coordinates are tuned to match Carrom Disc Pool.
               </p>
             </div>
 
@@ -870,9 +914,9 @@ export default function App() {
               <div className="flex items-start gap-3">
                 <Move className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-[#F3F6FA]">Draggable Bubble & Minimize</div>
+                  <div className="font-semibold text-[#F3F6FA]">Non-Blocking Touch Overlay</div>
                   <div className="text-xs text-[#9AA5B4] mt-0.5">
-                    Drag the floating header or click Minimize to collapse into the circular bubble.
+                    The Android overlay window now spans only the board area with pass-through opacity below 0.80 so phone taps always reach the game.
                   </div>
                 </div>
               </div>
@@ -880,9 +924,9 @@ export default function App() {
               <div className="flex items-start gap-3">
                 <SlidersHorizontal className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-[#F3F6FA]">Calibration & Manual Drag</div>
+                  <div className="font-semibold text-[#F3F6FA]">Striker & Pocket Alignment</div>
                   <div className="text-xs text-[#9AA5B4] mt-0.5">
-                    Turn on Calibrate Pieces to reposition pieces, or pull back the cyan striker directly to shoot.
+                    Move Striker Position or pull directly on the board; pocket rings light up emerald whenever a path enters a corner pocket.
                   </div>
                 </div>
               </div>
@@ -890,9 +934,9 @@ export default function App() {
               <div className="flex items-start gap-3">
                 <FolderGit2 className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-[#F3F6FA]">GitHub Actions APK Build</div>
+                  <div className="font-semibold text-[#F3F6FA]">GitHub Actions Ready</div>
                   <div className="text-xs text-[#9AA5B4] mt-0.5">
-                    All Java, Gradle, XML, Drawable, and workflow files are saved in the workspace and listed under Android Project Files.
+                    Push the updated repository to build the fixed Android debug APK automatically.
                   </div>
                 </div>
               </div>

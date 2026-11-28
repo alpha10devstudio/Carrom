@@ -27,6 +27,12 @@ export interface TrajectorySegment {
   stepIndex: number;
   endsAtStop: boolean;
   endsAtImpact: boolean;
+  endsInPocket: boolean;
+}
+
+export interface TrajectoryCalculation {
+  segments: TrajectorySegment[];
+  pocketHits: [boolean, boolean, boolean, boolean];
 }
 
 export interface AimSimulationConfig {
@@ -38,6 +44,7 @@ export interface AimSimulationConfig {
   pieceRestitution: number;
 }
 
+export const STRIKER_BASELINE_Y_NORM = 0.85;
 const MIN_SPEED_THRESHOLD = 45;
 const MAX_LAUNCH_SPEED = 2400;
 
@@ -50,24 +57,77 @@ interface SimBody {
 }
 
 export function createDefaultPieces(): SimPiece[] {
-  return [
-    { id: 'striker', type: 'STRIKER', normX: 0.5, normY: 0.82, vx: 0, vy: 0, radiusNorm: 0.044, mass: 1.8, pocketed: false },
-    { id: 'queen', type: 'QUEEN', normX: 0.5, normY: 0.5, vx: 0, vy: 0, radiusNorm: 0.032, mass: 1.0, pocketed: false },
-    { id: 'w1', type: 'WHITE', normX: 0.44, normY: 0.43, vx: 0, vy: 0, radiusNorm: 0.032, mass: 1.0, pocketed: false },
-    { id: 'b1', type: 'BLACK', normX: 0.57, normY: 0.44, vx: 0, vy: 0, radiusNorm: 0.032, mass: 1.0, pocketed: false },
-    { id: 'w2', type: 'WHITE', normX: 0.36, normY: 0.54, vx: 0, vy: 0, radiusNorm: 0.032, mass: 1.0, pocketed: false },
-    { id: 'b2', type: 'BLACK', normX: 0.64, normY: 0.56, vx: 0, vy: 0, radiusNorm: 0.032, mass: 1.0, pocketed: false },
+  const pieceR = 0.031;
+  const list: SimPiece[] = [
+    {
+      id: 'striker',
+      type: 'STRIKER',
+      normX: 0.5,
+      normY: STRIKER_BASELINE_Y_NORM,
+      vx: 0,
+      vy: 0,
+      radiusNorm: 0.044,
+      mass: 1.8,
+      pocketed: false,
+    },
+    {
+      id: 'queen',
+      type: 'QUEEN',
+      normX: 0.5,
+      normY: 0.5,
+      vx: 0,
+      vy: 0,
+      radiusNorm: pieceR,
+      mass: 1.0,
+      pocketed: false,
+    },
   ];
+
+  const r1 = pieceR * 2.06;
+  for (let i = 0; i < 6; i++) {
+    const ang = ((i * 60 - 90) * Math.PI) / 180;
+    list.push({
+      id: `inner_${i}`,
+      type: i % 2 === 0 ? 'WHITE' : 'BLACK',
+      normX: 0.5 + Math.cos(ang) * r1,
+      normY: 0.5 + Math.sin(ang) * r1,
+      vx: 0,
+      vy: 0,
+      radiusNorm: pieceR,
+      mass: 1.0,
+      pocketed: false,
+    });
+  }
+
+  const r2 = pieceR * 4.02;
+  for (let i = 0; i < 12; i++) {
+    const ang = ((i * 30 - 90) * Math.PI) / 180;
+    const dist = i % 2 === 0 ? r2 : r2 * 0.9;
+    list.push({
+      id: `outer_${i}`,
+      type: i % 2 === 0 ? 'WHITE' : 'BLACK',
+      normX: 0.5 + Math.cos(ang) * dist,
+      normY: 0.5 + Math.sin(ang) * dist,
+      vx: 0,
+      vy: 0,
+      radiusNorm: pieceR,
+      mass: 1.0,
+      pocketed: false,
+    });
+  }
+
+  return list;
 }
 
 export function calculateTrajectory(
   config: AimSimulationConfig,
   boardBounds: { left: number; top: number; width: number; height: number },
   pieces: SimPiece[]
-): TrajectorySegment[] {
+): TrajectoryCalculation {
   const segments: TrajectorySegment[] = [];
+  const pocketHits: [boolean, boolean, boolean, boolean] = [false, false, false, false];
   if (boardBounds.width <= 20 || boardBounds.height <= 20) {
-    return segments;
+    return { segments, pocketHits };
   }
 
   const minBoardDim = Math.min(boardBounds.width, boardBounds.height);
@@ -90,7 +150,7 @@ export function calculateTrajectory(
     }
   }
 
-  if (!strikerBody) return segments;
+  if (!strikerBody) return { segments, pocketHits };
 
   const rad = (config.angleDegrees * Math.PI) / 180;
   const dirX = Math.cos(rad);
@@ -108,10 +168,11 @@ export function calculateTrajectory(
     config,
     boardBounds,
     otherBodies,
-    segments
+    segments,
+    pocketHits
   );
 
-  return segments;
+  return { segments, pocketHits };
 }
 
 function resolveRole(isStriker: boolean, stepIndex: number): SegmentRole {
@@ -132,7 +193,8 @@ function simulateBodyPath(
   config: AimSimulationConfig,
   boardBounds: { left: number; top: number; width: number; height: number },
   obstacles: SimBody[],
-  segments: TrajectorySegment[]
+  segments: TrajectorySegment[],
+  pocketHits: [boolean, boolean, boolean, boolean]
 ): void {
   if (currentStep >= maxSteps || speed < MIN_SPEED_THRESHOLD) return;
 
@@ -144,6 +206,33 @@ function simulateBodyPath(
   const decel = config.frictionDeceleration;
   const maxTravelDist = (speed * speed) / (2 * decel);
   if (maxTravelDist <= 2) return;
+
+  const minDim = Math.min(boardBounds.width, boardBounds.height);
+  const pocketR = minDim * 0.056;
+  const inset = pocketR * 1.08;
+  const pockets: [number, number][] = [
+    [boardBounds.left + inset, boardBounds.top + inset],
+    [boardBounds.left + boardBounds.width - inset, boardBounds.top + inset],
+    [boardBounds.left + inset, boardBounds.top + boardBounds.height - inset],
+    [boardBounds.left + boardBounds.width - inset, boardBounds.top + boardBounds.height - inset],
+  ];
+
+  let pocketT = Number.MAX_VALUE;
+  let hitPocketIdx = -1;
+  for (let p = 0; p < 4; p++) {
+    const mx = activeBody.x - pockets[p][0];
+    const my = activeBody.y - pockets[p][1];
+    const b = mx * dirX + my * dirY;
+    const c = mx * mx + my * my - pocketR * pocketR;
+    if (c > 0 && b > 0) continue;
+    const disc = b * b - c;
+    if (disc < 0) continue;
+    const t = Math.max(0.01, -b - Math.sqrt(disc));
+    if (t < pocketT) {
+      pocketT = t;
+      hitPocketIdx = p;
+    }
+  }
 
   let wallT = Number.MAX_VALUE;
   let hitWallAxis = 0;
@@ -204,7 +293,7 @@ function simulateBodyPath(
     }
   }
 
-  const earliestT = Math.min(wallT, pieceT);
+  const earliestT = Math.min(pocketT, Math.min(wallT, pieceT));
   const role = resolveRole(isStriker, currentStep);
 
   if (earliestT > maxTravelDist) {
@@ -217,6 +306,23 @@ function simulateBodyPath(
       stepIndex: currentStep,
       endsAtStop: true,
       endsAtImpact: false,
+      endsInPocket: false,
+    });
+    return;
+  }
+
+  if (hitPocketIdx !== -1 && pocketT <= wallT && pocketT <= pieceT) {
+    pocketHits[hitPocketIdx] = true;
+    segments.push({
+      startX: activeBody.x,
+      startY: activeBody.y,
+      endX: pockets[hitPocketIdx][0],
+      endY: pockets[hitPocketIdx][1],
+      role,
+      stepIndex: currentStep,
+      endsAtStop: false,
+      endsAtImpact: false,
+      endsInPocket: true,
     });
     return;
   }
@@ -234,6 +340,7 @@ function simulateBodyPath(
     stepIndex: currentStep,
     endsAtStop: false,
     endsAtImpact: true,
+    endsInPocket: false,
   });
 
   if (hitPiece && pieceT <= wallT) {
@@ -270,7 +377,8 @@ function simulateBodyPath(
           config,
           boardBounds,
           nextObstacles,
-          segments
+          segments,
+          pocketHits
         );
       }
 
@@ -298,7 +406,8 @@ function simulateBodyPath(
           config,
           boardBounds,
           deflectedObstacles,
-          segments
+          segments,
+          pocketHits
         );
       }
     }
@@ -326,7 +435,8 @@ function simulateBodyPath(
       config,
       boardBounds,
       obstacles,
-      segments
+      segments,
+      pocketHits
     );
   }
 }

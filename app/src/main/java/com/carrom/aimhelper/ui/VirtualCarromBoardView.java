@@ -131,8 +131,8 @@ public class VirtualCarromBoardView extends View {
     }
 
     public void calibrateOverlayBoundsToThisBoard() {
-        View root = getRootView();
-        if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) {
+        android.graphics.Point screen = com.carrom.aimhelper.state.ScreenMetricsHelper.getRealScreenSize(getContext());
+        if (screen.x <= 0 || screen.y <= 0) {
             return;
         }
         int[] loc = new int[2];
@@ -142,14 +142,15 @@ public class VirtualCarromBoardView extends View {
         float screenR = loc[0] + playSurface.right;
         float screenB = loc[1] + playSurface.bottom;
 
-        float sw = root.getWidth();
-        float sh = root.getHeight();
+        float sw = screen.x;
+        float sh = screen.y;
 
         stateHolder.updateConfig(cfg -> {
-            cfg.setBoardLeftNorm(screenL / sw);
-            cfg.setBoardTopNorm(screenT / sh);
-            cfg.setBoardRightNorm(screenR / sw);
-            cfg.setBoardBottomNorm(screenB / sh);
+            cfg.setUseCustomBounds(true);
+            cfg.setCustomLeftNorm(screenL / sw);
+            cfg.setCustomTopNorm(screenT / sh);
+            cfg.setCustomRightNorm(screenR / sw);
+            cfg.setCustomBottomNorm(screenB / sh);
         });
     }
 
@@ -181,7 +182,7 @@ public class VirtualCarromBoardView extends View {
         for (SimDisk d : disks) {
             if (d.type == BoardPiece.Type.STRIKER) {
                 d.x = playSurface.left + 0.50f * playSurface.width();
-                d.y = playSurface.top + 0.82f * playSurface.height();
+                d.y = playSurface.top + AssistantStateHolder.STRIKER_BASELINE_Y_NORM * playSurface.height();
                 d.vx = 0f;
                 d.vy = 0f;
                 d.pocketed = false;

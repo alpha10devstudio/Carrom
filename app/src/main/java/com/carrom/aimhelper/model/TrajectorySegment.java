@@ -17,6 +17,7 @@ public class TrajectorySegment {
     private final int stepIndex;
     private final boolean endsAtStop;
     private final boolean endsAtImpact;
+    private final boolean endsInPocket;
 
     public TrajectorySegment(
             float startX,
@@ -26,7 +27,8 @@ public class TrajectorySegment {
             Role role,
             int stepIndex,
             boolean endsAtStop,
-            boolean endsAtImpact
+            boolean endsAtImpact,
+            boolean endsInPocket
     ) {
         this.startX = startX;
         this.startY = startY;
@@ -36,6 +38,7 @@ public class TrajectorySegment {
         this.stepIndex = stepIndex;
         this.endsAtStop = endsAtStop;
         this.endsAtImpact = endsAtImpact;
+        this.endsInPocket = endsInPocket;
     }
 
     public float getStartX() {
@@ -68,5 +71,9 @@ public class TrajectorySegment {
 
     public boolean isEndsAtImpact() {
         return endsAtImpact;
+    }
+
+    public boolean isEndsInPocket() {
+        return endsInPocket;
     }
 }

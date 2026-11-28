@@ -9,15 +9,22 @@ public class AimConfig {
     private int powerPercent = 75;
     private int maxChainSteps = 3;
 
-    private float boardLeftNorm = 0.08f;
-    private float boardTopNorm = 0.24f;
-    private float boardRightNorm = 0.92f;
-    private float boardBottomNorm = 0.72f;
+    // Exact normalized geometry matching Carrom Disc Pool square board
+    private boolean useCustomBounds = false;
+    private float boardLeftNorm = 0.0667f;
+    private float boardRightNorm = 0.9375f;
+    private float boardCenterYNorm = 0.4900f;
+
+    // Custom bounds used only after manual corner dragging in Calibration mode
+    private float customLeftNorm = 0.0667f;
+    private float customTopNorm = 0.2938f;
+    private float customRightNorm = 0.9375f;
+    private float customBottomNorm = 0.6863f;
 
     private float frictionDeceleration = 1850f;
     private float wallRestitution = 0.84f;
     private float pieceRestitution = 0.92f;
-    private float maxPullRadiusPx = 220f;
+    private float maxPullRadiusPx = 210f;
     private long autoPlayCooldownMs = 2400L;
 
     public AimConfig() {
@@ -30,15 +37,26 @@ public class AimConfig {
         this.angleDegrees = other.angleDegrees;
         this.powerPercent = other.powerPercent;
         this.maxChainSteps = other.maxChainSteps;
+        this.useCustomBounds = other.useCustomBounds;
         this.boardLeftNorm = other.boardLeftNorm;
-        this.boardTopNorm = other.boardTopNorm;
         this.boardRightNorm = other.boardRightNorm;
-        this.boardBottomNorm = other.boardBottomNorm;
+        this.boardCenterYNorm = other.boardCenterYNorm;
+        this.customLeftNorm = other.customLeftNorm;
+        this.customTopNorm = other.customTopNorm;
+        this.customRightNorm = other.customRightNorm;
+        this.customBottomNorm = other.customBottomNorm;
         this.frictionDeceleration = other.frictionDeceleration;
         this.wallRestitution = other.wallRestitution;
         this.pieceRestitution = other.pieceRestitution;
         this.maxPullRadiusPx = other.maxPullRadiusPx;
         this.autoPlayCooldownMs = other.autoPlayCooldownMs;
+    }
+
+    public void resetToCarromPoolPreset() {
+        this.useCustomBounds = false;
+        this.boardLeftNorm = 0.0667f;
+        this.boardRightNorm = 0.9375f;
+        this.boardCenterYNorm = 0.4900f;
     }
 
     public boolean isAimLineEnabled() {
@@ -89,36 +107,56 @@ public class AimConfig {
         this.maxChainSteps = Math.max(1, Math.min(3, maxChainSteps));
     }
 
+    public boolean isUseCustomBounds() {
+        return useCustomBounds;
+    }
+
+    public void setUseCustomBounds(boolean useCustomBounds) {
+        this.useCustomBounds = useCustomBounds;
+    }
+
     public float getBoardLeftNorm() {
         return boardLeftNorm;
-    }
-
-    public void setBoardLeftNorm(float boardLeftNorm) {
-        this.boardLeftNorm = boardLeftNorm;
-    }
-
-    public float getBoardTopNorm() {
-        return boardTopNorm;
-    }
-
-    public void setBoardTopNorm(float boardTopNorm) {
-        this.boardTopNorm = boardTopNorm;
     }
 
     public float getBoardRightNorm() {
         return boardRightNorm;
     }
 
-    public void setBoardRightNorm(float boardRightNorm) {
-        this.boardRightNorm = boardRightNorm;
+    public float getBoardCenterYNorm() {
+        return boardCenterYNorm;
     }
 
-    public float getBoardBottomNorm() {
-        return boardBottomNorm;
+    public float getCustomLeftNorm() {
+        return customLeftNorm;
     }
 
-    public void setBoardBottomNorm(float boardBottomNorm) {
-        this.boardBottomNorm = boardBottomNorm;
+    public void setCustomLeftNorm(float customLeftNorm) {
+        this.customLeftNorm = customLeftNorm;
+    }
+
+    public float getCustomTopNorm() {
+        return customTopNorm;
+    }
+
+    public void setCustomTopNorm(float customTopNorm) {
+        this.customTopNorm = customTopNorm;
+    }
+
+    public float getCustomRightNorm() {
+        return customRightNorm;
+    }
+
+    public void setCustomRightNorm(float customRightNorm) {
+        this.customRightNorm = customRightNorm;
+    }
+
+    public float getCustomBottomNorm() {
+        return customBottomNorm;
+    }
+
+    public void setCustomBottomNorm(float customBottomNorm) {
+        this.customBottomNorm = customBottomNorm;
     }
 
     public float getFrictionDeceleration() {
